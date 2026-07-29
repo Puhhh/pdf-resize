@@ -1,0 +1,27 @@
+{
+  "name": "obsidian-pdf-resize",
+  "version": "0.1.0",
+  "description": "Obsidian plugin for resizing embedded PDF files with wiki-link dimensions",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "build": "node esbuild.config.mjs production",
+    "dev": "node esbuild.config.mjs",
+    "lint": "eslint src tests",
+    "lint:fix": "eslint src tests --fix",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.38.6",
+    "@types/node": "^24.9.1",
+    "@typescript-eslint/parser": "^8.59.1",
+    "esbuild": "^0.28.1",
+    "eslint": "^9.39.4",
+    "eslint-plugin-obsidianmd": "^0.2.8",
+    "jsdom": "^26.1.0",
+    "obsidian": "^1.8.10",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.9"
+  }
+}
