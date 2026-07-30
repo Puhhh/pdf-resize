@@ -7,7 +7,8 @@ const PDF_PATH_PATTERN = /\.pdf(?:$|[?#])/i;
 const WIKI_EMBED_PATTERN = /!\[\[([^\]\r\n]{1,4096})\]\]/g;
 const RESIZED_CLASS = 'pdf-resize-embed';
 const SCALE_PROPERTY = '--pdf-resize-scale';
-const GAP_PROPERTY = '--pdf-resize-unused-height';
+const WIDTH_PROPERTY = '--pdf-resize-width';
+const HEIGHT_PROPERTY = '--pdf-resize-height';
 const MAX_MARKDOWN_SECTION_LENGTH = 100_000;
 const RESIZE_OWNERS = new WeakMap<HTMLElement, object>();
 const ROOT_OWNERS = new WeakMap<Node, object>();
@@ -60,8 +61,9 @@ export function clearPdfEmbedSize(element: HTMLElement, owner?: object): void {
 
   element.classList.remove(RESIZED_CLASS);
   element.style.removeProperty(SCALE_PROPERTY);
-  element.style.removeProperty(GAP_PROPERTY);
-  element.style.removeProperty('--pdf-resize-width');
+  element.style.removeProperty('--pdf-resize-unused-height');
+  element.style.removeProperty(WIDTH_PROPERTY);
+  element.style.removeProperty(HEIGHT_PROPERTY);
   RESIZE_OWNERS.delete(element);
 }
 
@@ -102,21 +104,24 @@ export function resizePdfEmbeds(
       continue;
     }
 
-    const scale = calculatePdfScale(width, element.offsetWidth);
+    element.style.removeProperty(WIDTH_PROPERTY);
+    element.style.removeProperty(HEIGHT_PROPERTY);
+    const layoutWidth = element.offsetWidth;
+    const layoutHeight = element.offsetHeight;
+    const scale = calculatePdfScale(width, layoutWidth);
     if (scale === null) {
       clearPdfEmbedSize(element, owner);
       continue;
     }
-
-    const unusedHeight = calculatePdfUnusedHeight(element.offsetHeight, scale);
-    if (unusedHeight === null) {
+    if (!Number.isFinite(layoutHeight) || layoutHeight <= 0) {
       clearPdfEmbedSize(element, owner);
       continue;
     }
 
     element.classList.add(RESIZED_CLASS);
     element.style.setProperty(SCALE_PROPERTY, String(scale));
-    element.style.setProperty(GAP_PROPERTY, `${unusedHeight}px`);
+    element.style.setProperty(WIDTH_PROPERTY, `${layoutWidth * scale}px`);
+    element.style.setProperty(HEIGHT_PROPERTY, `${layoutHeight * scale}px`);
     resized.push(element);
   }
 
@@ -124,26 +129,17 @@ export function resizePdfEmbeds(
 }
 
 export function calculatePdfScale(requestedWidth: number, layoutWidth: number): number | null {
-  if (!Number.isFinite(layoutWidth) || layoutWidth <= 0) {
+  if (
+    !Number.isFinite(requestedWidth)
+    || requestedWidth <= 0
+    || !Number.isFinite(layoutWidth)
+    || layoutWidth <= 0
+  ) {
     return null;
   }
 
   const scale = Math.min(1, requestedWidth / layoutWidth);
   return Number.isFinite(scale) && scale > 0 ? scale : null;
-}
-
-export function calculatePdfUnusedHeight(layoutHeight: number, scale: number): number | null {
-  if (
-    !Number.isFinite(layoutHeight) ||
-    layoutHeight <= 0 ||
-    !Number.isFinite(scale) ||
-    scale <= 0 ||
-    scale > 1
-  ) {
-    return null;
-  }
-
-  return layoutHeight * (1 - scale);
 }
 
 export function findPdfEmbeds(root: ParentNode & Node): HTMLElement[] {

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_PDF_WIDTH,
   MIN_PDF_WIDTH,
-  calculatePdfUnusedHeight,
   calculatePdfScale,
   claimPdfResizeRoot,
   clearPdfEmbedSize,
@@ -119,24 +118,13 @@ describe('calculatePdfScale', () => {
       expect(calculatePdfScale(400, layoutWidth)).toBeNull();
     },
   );
-});
 
-describe('calculatePdfUnusedHeight', () => {
-  it('calculates layout space left below a transformed PDF', () => {
-    expect(calculatePdfUnusedHeight(800, 0.5)).toBe(400);
-    expect(calculatePdfUnusedHeight(800, 1)).toBe(0);
-  });
-
-  it.each([
-    [Number.NaN, 0.5],
-    [0, 0.5],
-    [-1, 0.5],
-    [800, 0],
-    [800, 1.1],
-    [800, Number.POSITIVE_INFINITY],
-  ])('rejects invalid height/scale pair %s/%s', (height, scale) => {
-    expect(calculatePdfUnusedHeight(height, scale)).toBeNull();
-  });
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects invalid requested width %s',
+    requestedWidth => {
+      expect(calculatePdfScale(requestedWidth, 1000)).toBeNull();
+    },
+  );
 });
 
 describe('resizePdfEmbeds', () => {
@@ -153,7 +141,9 @@ describe('resizePdfEmbeds', () => {
     expect(resized).toEqual([pdf]);
     expect(pdf.classList.contains('pdf-resize-embed')).toBe(true);
     expect(pdf.style.getPropertyValue('--pdf-resize-scale')).toBe('0.5');
-    expect(pdf.style.getPropertyValue('--pdf-resize-unused-height')).toBe('400px');
+    expect(pdf.style.getPropertyValue('--pdf-resize-width')).toBe('500px');
+    expect(pdf.style.getPropertyValue('--pdf-resize-height')).toBe('400px');
+    expect(pdf.style.getPropertyValue('--pdf-resize-unused-height')).toBe('');
     expect(image.classList.contains('pdf-resize-embed')).toBe(false);
     expect(defaultPdf.classList.contains('pdf-resize-embed')).toBe(false);
   });
@@ -165,6 +155,8 @@ describe('resizePdfEmbeds', () => {
     const [pdf] = resizePdfEmbeds(root);
 
     expect(pdf.style.getPropertyValue('--pdf-resize-scale')).toBe('0.64');
+    expect(pdf.style.getPropertyValue('--pdf-resize-width')).toBe('640px');
+    expect(pdf.style.getPropertyValue('--pdf-resize-height')).toBe('512px');
   });
 
   it('uses the native width attribute emitted by Obsidian PDF embeds', () => {
@@ -208,6 +200,40 @@ describe('resizePdfEmbeds', () => {
     expect(second.style.getPropertyValue('--pdf-resize-scale')).toBe('0.72');
   });
 
+  it('recalculates dimensions when the available layout shrinks and grows', () => {
+    const root = document.createElement('div');
+    const pdf = createEmbed({ src: 'Guide.pdf', alt: '500' });
+    root.append(pdf);
+
+    resizePdfEmbeds(root);
+    expect(pdf.style.getPropertyValue('--pdf-resize-width')).toBe('500px');
+    expect(pdf.style.getPropertyValue('--pdf-resize-height')).toBe('400px');
+
+    Object.defineProperty(pdf, 'offsetWidth', {
+      configurable: true,
+      value: 300,
+    });
+    Object.defineProperty(pdf, 'offsetHeight', {
+      configurable: true,
+      value: 240,
+    });
+    resizePdfEmbeds(root);
+    expect(pdf.style.getPropertyValue('--pdf-resize-width')).toBe('300px');
+    expect(pdf.style.getPropertyValue('--pdf-resize-height')).toBe('240px');
+
+    Object.defineProperty(pdf, 'offsetWidth', {
+      configurable: true,
+      value: 1000,
+    });
+    Object.defineProperty(pdf, 'offsetHeight', {
+      configurable: true,
+      value: 800,
+    });
+    resizePdfEmbeds(root);
+    expect(pdf.style.getPropertyValue('--pdf-resize-width')).toBe('500px');
+    expect(pdf.style.getPropertyValue('--pdf-resize-height')).toBe('400px');
+  });
+
   it('handles an asynchronously added PDF embed as the root element', () => {
     const pdf = createEmbed({ src: 'Guide.pdf', alt: '500' });
 
@@ -238,6 +264,8 @@ describe('resizePdfEmbeds', () => {
     expect(resizePdfEmbeds(root)).toEqual([]);
     expect(pdf.className).toBe('internal-embed');
     expect(pdf.style.getPropertyValue('--pdf-resize-scale')).toBe('');
+    expect(pdf.style.getPropertyValue('--pdf-resize-width')).toBe('');
+    expect(pdf.style.getPropertyValue('--pdf-resize-height')).toBe('');
     expect(pdf.style.getPropertyValue('--pdf-resize-unused-height')).toBe('');
   });
 
@@ -250,6 +278,8 @@ describe('resizePdfEmbeds', () => {
 
     expect(pdf.classList.contains('pdf-resize-embed')).toBe(false);
     expect(pdf.style.getPropertyValue('--pdf-resize-scale')).toBe('');
+    expect(pdf.style.getPropertyValue('--pdf-resize-width')).toBe('');
+    expect(pdf.style.getPropertyValue('--pdf-resize-height')).toBe('');
     expect(pdf.style.getPropertyValue('--pdf-resize-unused-height')).toBe('');
   });
 

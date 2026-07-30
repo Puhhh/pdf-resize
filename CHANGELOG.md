@@ -8,6 +8,14 @@ The format uses Keep a Changelog-style categories, and the project follows Seman
 
 No unreleased changes yet.
 
+## [0.1.1] - 2026-07-30
+
+### Fixed
+
+- Remove excess vertical space after resized PDFs in Live Preview while keeping the native PDF viewer functional.
+- Remove the `!important` style override flagged by the Obsidian community plugin review.
+- Remove the deprecated TypeScript `baseUrl` option for compatibility with TypeScript 6 and later.
+
 ## [0.1.0] - 2026-07-29
 
 ### Added
