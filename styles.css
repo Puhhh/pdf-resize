@@ -1,10 +1,5 @@
 .markdown-rendered .internal-embed.pdf-resize-embed,
 .markdown-source-view.mod-cm6 .internal-embed.pdf-resize-embed {
-  transform: scale(var(--pdf-resize-scale));
-  transform-origin: top left;
-}
-
-.markdown-rendered .internal-embed.pdf-resize-embed,
-.markdown-source-view.mod-cm6 .internal-embed.pdf-resize-embed {
-  margin-bottom: calc(0px - var(--pdf-resize-unused-height)) !important;
+  width: var(--pdf-resize-width);
+  height: var(--pdf-resize-height);
 }

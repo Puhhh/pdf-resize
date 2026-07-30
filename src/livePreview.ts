@@ -8,14 +8,16 @@ import {
   releasePdfResizeRoot,
   resizePdfEmbeds,
 } from './pdfResize';
+import { ResizeObservation } from './resizeObservation';
 
 class PdfResizeLivePreviewView {
   private readonly observer: MutationObserver | null;
   private readonly resizeObserver: ResizeObserver | null;
+  private readonly resizeObservation: ResizeObservation;
   private readonly resizeOwner = {};
   private active = true;
-  private observedElements = new Set<HTMLElement>();
   private resizedElements = new Set<HTMLElement>();
+  private resizeObserved = false;
   private frameId: number | null = null;
 
   constructor(private readonly view: EditorView) {
@@ -26,8 +28,12 @@ class PdfResizeLivePreviewView {
       ? new MutationObserverClass(() => this.scheduleApply())
       : null;
     this.resizeObserver = ResizeObserverClass
-      ? new ResizeObserverClass(() => this.scheduleApply())
+      ? new ResizeObserverClass(() => {
+          this.resizeObserved = true;
+          this.scheduleApply();
+        })
       : null;
+    this.resizeObservation = new ResizeObservation(this.resizeObserver, view.dom);
     claimPdfResizeRoot(view.dom, this.resizeOwner);
     this.observer?.observe(view.dom, {
       childList: true,
@@ -48,7 +54,7 @@ class PdfResizeLivePreviewView {
     this.active = false;
     this.observer?.disconnect();
     this.resizeObserver?.disconnect();
-    this.observedElements.clear();
+    this.resizeObservation.clear();
     const window = this.view.dom.ownerDocument.defaultView;
     if (window && this.frameId !== null) {
       window.cancelAnimationFrame(this.frameId);
@@ -79,7 +85,7 @@ class PdfResizeLivePreviewView {
 
   private apply(): void {
     if (!this.view.state.field(editorLivePreviewField, false)) {
-      this.syncObservedElements([]);
+      this.resizeObservation.sync([]);
       if (this.clearAll()) {
         this.view.requestMeasure();
       }
@@ -92,7 +98,7 @@ class PdfResizeLivePreviewView {
       Array.from(measuredElements, element => [element, getResizeLayoutState(element)]),
     );
 
-    this.syncObservedElements(candidates);
+    this.resizeObservation.sync(candidates);
     const nextElements = new Set(
       resizePdfEmbeds(this.view.dom, undefined, this.resizeOwner),
     );
@@ -102,33 +108,18 @@ class PdfResizeLivePreviewView {
       }
     }
     this.resizedElements = nextElements;
+    const resizeObserved = this.resizeObserved;
+    this.resizeObserved = false;
 
     if (
+      resizeObserved
+      ||
       Array.from(measuredElements).some(
         element => previousLayout.get(element) !== getResizeLayoutState(element),
       )
     ) {
       this.view.requestMeasure();
     }
-  }
-
-  private syncObservedElements(elements: ReadonlyArray<HTMLElement>): void {
-    if (!this.resizeObserver) {
-      return;
-    }
-
-    const nextElements = new Set(elements);
-    for (const element of this.observedElements) {
-      if (!nextElements.has(element)) {
-        this.resizeObserver.unobserve(element);
-      }
-    }
-    for (const element of nextElements) {
-      if (!this.observedElements.has(element)) {
-        this.resizeObserver.observe(element);
-      }
-    }
-    this.observedElements = nextElements;
   }
 
   private clearAll(): boolean {
@@ -149,6 +140,7 @@ function getResizeLayoutState(element: HTMLElement): string {
   return [
     element.classList.contains('pdf-resize-embed'),
     element.style.getPropertyValue('--pdf-resize-scale'),
-    element.style.getPropertyValue('--pdf-resize-unused-height'),
+    element.style.getPropertyValue('--pdf-resize-width'),
+    element.style.getPropertyValue('--pdf-resize-height'),
   ].join(':');
 }

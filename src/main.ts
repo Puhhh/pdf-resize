@@ -13,13 +13,14 @@ import {
   releasePdfResizeRoot,
   resizePdfEmbeds,
 } from './pdfResize';
+import { ResizeObservation } from './resizeObservation';
 
 class PdfResizeRenderChild extends MarkdownRenderChild {
   private readonly observer: MutationObserver | null;
   private readonly resizeObserver: ResizeObserver | null;
+  private readonly resizeObservation: ResizeObservation;
   private readonly resizeOwner = {};
   private active = false;
-  private observedElements = new Set<HTMLElement>();
   private resizedElements: HTMLElement[] = [];
   private frameId: number | null = null;
 
@@ -37,6 +38,10 @@ class PdfResizeRenderChild extends MarkdownRenderChild {
     this.resizeObserver = ResizeObserverClass
       ? new ResizeObserverClass(() => this.scheduleApply())
       : null;
+    this.resizeObservation = new ResizeObservation(
+      this.resizeObserver,
+      containerEl,
+    );
   }
 
   onload(): void {
@@ -55,7 +60,7 @@ class PdfResizeRenderChild extends MarkdownRenderChild {
     this.active = false;
     this.observer?.disconnect();
     this.resizeObserver?.disconnect();
-    this.observedElements.clear();
+    this.resizeObservation.clear();
     const window = this.containerEl.ownerDocument.defaultView;
     if (window && this.frameId !== null) {
       window.cancelAnimationFrame(this.frameId);
@@ -88,7 +93,7 @@ class PdfResizeRenderChild extends MarkdownRenderChild {
   }
 
   private applySize(): void {
-    this.syncObservedElements(findPdfEmbeds(this.containerEl));
+    this.resizeObservation.sync(findPdfEmbeds(this.containerEl));
     const nextElements = resizePdfEmbeds(
       this.containerEl,
       this.sourceWidths,
@@ -103,24 +108,6 @@ class PdfResizeRenderChild extends MarkdownRenderChild {
     this.resizedElements = nextElements;
   }
 
-  private syncObservedElements(elements: ReadonlyArray<HTMLElement>): void {
-    if (!this.resizeObserver) {
-      return;
-    }
-
-    const nextElements = new Set(elements);
-    for (const element of this.observedElements) {
-      if (!nextElements.has(element)) {
-        this.resizeObserver.unobserve(element);
-      }
-    }
-    for (const element of nextElements) {
-      if (!this.observedElements.has(element)) {
-        this.resizeObserver.observe(element);
-      }
-    }
-    this.observedElements = nextElements;
-  }
 }
 
 export default class PdfResizePlugin extends Plugin {
